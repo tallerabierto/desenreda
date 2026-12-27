@@ -1,15 +1,22 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><title>Generador de niveles</title>
-<script src="../motor.js"></script><script src="generador.js"></script><script src="resistencia.js"></script>
-<h1>Generador de niveles</h1><p>Crea los 10 niveles y muestra el contenido de <code>niveles.js</code>.</p>
-<button id="b">Generar</button> <label>Semilla <input id="s" type="number" value="2026"></label><p id="e"></p><textarea id="t" rows="20" cols="100" readonly></textarea>
+<script src="../motor.js"></script><script src="../generador.js"></script><script src="../niveles.js"></script><script src="resistencia.js"></script>
+<h1>Generador de niveles</h1>
+<p>Conserva los primeros niveles de <code>niveles.js</code>, crea el resto y muestra el fichero nuevo.</p>
+<label>Conservar <input id="desde" type="number" value="10"></label> <label>Hasta el nivel <input id="hasta" type="number" value="30"></label>
+<button id="b">Generar</button><p id="e"></p><textarea id="t" rows="20" cols="100" readonly></textarea>
 <script>
+/* Reparte los niveles entre varios procesos. */
+function lote(ns, cuantos = 4) {
+  const r = {}, cola = [...ns];
+  return Promise.all(Array.from({ length: cuantos }, () => new Promise(fin => {
+    const w = new Worker('../taller.js'); let t;
+    const otro = () => { if (!cola.length) { w.terminate(); return fin(); } t = performance.now(); w.postMessage(cola.shift()); };
+    w.onmessage = m => { r[m.data.n] = { nivel: m.data.nivel, ms: Math.round(performance.now() - t) }; otro(); }; otro();
+  }))).then(() => r);
+}
 b.onclick = async () => {
-  const r = [];
-  for (let k = 0; k < Generador.PLAN.length; k++) {
-    e.textContent = 'Nivel ' + (k + 1) + '…'; await new Promise(f => setTimeout(f, 20));
-    const n = Generador.crear(k, +s.value); if (!n) { e.textContent = 'Sin suerte en el nivel ' + (k + 1) + ': prueba otra semilla.'; return; }
-    r.push(n.nivel);
-  }
-  t.value = 'window.NIVELES = [\n' + r.map(n => JSON.stringify(n)).join(',\n') + '\n];\n'; e.textContent = 'Listo.';
+  e.textContent = 'Creando…'; const ns = []; for (let n = +desde.value + 1; n <= +hasta.value; n++) ns.push(n);
+  const r = await lote(ns), todos = NIVELES.slice(0, +desde.value).concat(ns.map(n => r[n].nivel));
+  t.value = 'window.NIVELES = [\n' + todos.map(n => JSON.stringify(n)).join(',\n') + '\n];\n'; e.textContent = 'Listo.';
 };
 </script></html>

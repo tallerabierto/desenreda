@@ -27,7 +27,9 @@ h2{margin:0 0 12px;font-size:24px}h3{margin:18px 0 4px;font-size:16px}
 .pri,.sec{min-height:48px;border-radius:12px;padding:0 16px;font-weight:700}
 .pri{background:var(--acento)}.sec{background:#17324d1c}
 dialog form{margin-top:14px;display:flex;justify-content:flex-end}
-#rejilla{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#rejilla{max-height:55vh;overflow-y:auto;padding:4px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 #rejilla button{aspect-ratio:1;border-radius:12px;background:var(--mar);color:var(--claro);font-size:20px;font-weight:700}
 #rejilla small{display:block;font-size:11px;font-weight:500}
 #rejilla button.hecho{background:#25705f}
+#rejilla [aria-current]{box-shadow:0 0 0 3px var(--acento)}
+#dEspera p{margin:0;text-align:center;font-weight:700}

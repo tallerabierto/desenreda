@@ -1,8 +1,9 @@
 (function () {
   'use strict';
   const { Mundo, N, R } = Motor, $ = id => document.getElementById(id);
-  const CLAVE = 'desenreda.partida', TOTAL = NIVELES.length;
-  const COLORES = ['#e2453c', '#2f7de1', '#f4b400', '#2ba35a', '#8d4fd3', '#f27f1b', '#1fb5c1', '#e65fa5', '#7b4a2b'];
+  const CLAVE = 'desenreda.partida', CLAVE_NIVELES = 'desenreda.niveles';
+  const BASE = NIVELES.length, RESERVA = 8, REPETIBLES = 50;
+  const COLORES = ['#e2453c', '#2f7de1', '#f4b400', '#2ba35a', '#8d4fd3', '#f27f1b', '#1fb5c1', '#e65fa5', '#7b4a2b', '#8f9aa3', '#a8d93f'];
   const mezcla = (hex, k) => { // k<0 oscurece, k>0 aclara
     const n = parseInt(hex.slice(1), 16), o = k < 0 ? 0 : 255, a = Math.abs(k);
     return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v + (o - v) * a)).join() + ')';
@@ -10,19 +11,55 @@
   const TONOS = COLORES.map(c => ({ base: c, borde: mezcla(c, -0.45), raya: mezcla(c, -0.2), luz: mezcla(c, 0.45) }));
 
   /* ---------- Partida guardada ---------- */
-  const nueva = () => ({ app: 'desenreda', version: 1, maximo: 1, actual: 1, mejores: {}, ajustes: { tiempo: false, sonido: true, vibra: true } });
+  const nueva = () => ({ app: 'desenreda', version: 2, maximo: 1, actual: 1, mejores: {}, ajustes: { tiempo: false, sonido: true, vibra: true } });
   function validar(d) {
     if (!d || typeof d !== 'object' || d.app !== 'desenreda') return null;
-    const p = nueva(), ent = v => Number.isInteger(v) && v >= 1 && v <= TOTAL;
+    const p = nueva(), ent = v => Number.isInteger(v) && v >= 1 && v <= 1e6;
     if (ent(d.maximo)) p.maximo = d.maximo;
     if (ent(d.actual)) p.actual = Math.min(d.actual, p.maximo);
     for (const k in d.mejores || {}) if (ent(+k) && Number.isInteger(d.mejores[k]) && d.mejores[k] >= 0) p.mejores[+k] = d.mejores[k];
     for (const k in p.ajustes) if (d.ajustes && typeof d.ajustes[k] === 'boolean') p.ajustes[k] = d.ajustes[k];
+    // La primera versión acababa en el nivel 10 y no apuntaba si se había superado.
+    if (d.version === 1 && p.maximo === 10) p.maximo = 11;
     return p;
   }
   let partida;
   try { partida = validar(JSON.parse(localStorage.getItem(CLAVE))) || nueva(); } catch { partida = nueva(); }
   const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(partida)); } catch { avisar('No se ha podido guardar la partida'); } };
+
+  /* ---------- Niveles infinitos ----------
+     Los primeros vienen en niveles.js. Los demás los crea taller.js mientras
+     se juega; se guardan los próximos y los últimos para poder repetirlos. */
+  let creados = {}, taller = null, creando = 0, esperando = 0;
+  try {
+    const d = JSON.parse(localStorage.getItem(CLAVE_NIVELES)) || {};
+    for (const n in d) if (+n > BASE && d[n] && Array.isArray(d[n].cuerdas) && d[n].par > 0) creados[n] = d[n];
+  } catch { /* se vuelven a crear */ }
+  const primero = () => Math.max(BASE + 1, partida.maximo - REPETIBLES);
+  const obtener = n => NIVELES[n - 1] || creados[n];
+  function llegado(n, nivel) {
+    creando = 0; creados[n] = nivel;
+    for (const k in creados) if (+k < primero() && +k !== partida.actual) delete creados[k];
+    try { localStorage.setItem(CLAVE_NIVELES, JSON.stringify(creados)); } catch { /* sin sitio: se crean otra vez al abrir */ }
+    if (esperando === n) { esperando = 0; $('dEspera').close(); empezar(n); } else reponer();
+  }
+  function reponer() {
+    if (creando) return;
+    let n = 0;
+    if (esperando && !obtener(esperando)) n = esperando;
+    else for (let k = partida.maximo; k <= partida.maximo + RESERVA; k++) if (!obtener(k)) { n = k; break; }
+    if (!n) { if (taller) taller.terminate(); taller = null; return; }
+    creando = n;
+    const aqui = () => setTimeout(() => llegado(n, Generador.crear(n)), 60); // sin segundo plano
+    try {
+      if (!taller) {
+        taller = new Worker('taller.js');
+        taller.onmessage = e => llegado(e.data.n, e.data.nivel);
+      }
+      taller.onerror = e => { e.preventDefault(); taller = null; aqui(); };
+      taller.postMessage(n);
+    } catch { taller = null; aqui(); }
+  }
 
   /* ---------- Sonido y avisos ---------- */
   let audio;
@@ -44,11 +81,15 @@
   const despertar = () => { activo = performance.now() + 4000; };
   function empezar(n) {
     partida.actual = n; guardar();
-    nivel = NIVELES[n - 1];
+    nivel = obtener(n);
+    if (!nivel) { // aún no está listo: tablero vacío mientras llega
+      nivel = { cols: 5, filas: 7, cuerdas: [], par: 1 }; esperando = n;
+      $('tEspera').textContent = `Creando el nivel ${n}…`; if (!$('dEspera').open) $('dEspera').showModal();
+    }
     mundo = Mundo.cargar(nivel.cols, nivel.filas, nivel.cuerdas);
-    historia = []; movs = 0; ayudas = 0; tijeras = 1; cortando = false; pista = null; mano = null; adioses = []; fin = false;
+    historia = []; movs = 0; ayudas = 0; tijeras = 1; cortando = false; pista = null; mano = null; adioses = []; fin = !!esperando;
     resta = 30 + 12 * nivel.par;
-    medir(); pintarUI(); despertar();
+    medir(); pintarUI(); despertar(); reponer();
     if (n === 1 && !partida.mejores[1]) avisar('Arrastra un extremo a un hueco libre');
   }
   const foto = () => ({ cuerdas: mundo.cuerdas.map(c => [c.id, c.h[0], c.h[1], [...c.x], [...c.y], [...c.z]]), movs, tijeras });
@@ -76,13 +117,13 @@
     pintarUI(); despertar();
   }
   function ganar() {
-    if (mundo.cuerdas.length) return;
+    if (mundo.cuerdas.length || esperando) return;
     const n = partida.actual, antes = partida.mejores[n], limpio = !ayudas && tijeras === 1;
     if (limpio && (antes === undefined || movs < antes)) partida.mejores[n] = movs;
-    partida.maximo = Math.max(partida.maximo, Math.min(TOTAL, n + 1)); guardar();
+    partida.maximo = Math.max(partida.maximo, n + 1); guardar();
     const texto = `${movs} ${movs === 1 ? 'movimiento' : 'movimientos'}.` + (limpio ? (antes !== undefined && antes <= movs ? ` Tu récord es ${antes}.` : ' ¡Récord!') : ' Con ayudas no cuenta para el récord.');
-    if (n < TOTAL) dialogo('¡Desenredado!', texto, 'Siguiente', () => empezar(n + 1), 'Repetir', () => empezar(n));
-    else dialogo('¡Los has soltado todos!', texto + ' Era el último nivel del prototipo.', 'Repetir', () => empezar(n), 'Volver al 1', () => empezar(1));
+    reponer();
+    dialogo('¡Desenredado!', texto, 'Siguiente', () => empezar(n + 1), 'Repetir', () => empezar(n));
   }
   function dialogo(titulo, texto, a, fa, b, fb) {
     $('finTitulo').textContent = titulo; $('finTexto').textContent = texto;
@@ -90,7 +131,7 @@
     $('finA').onclick = () => { $('dFin').close(); fa(); }; $('finB').onclick = () => { $('dFin').close(); fb(); };
     $('dFin').showModal();
   }
-  $('dFin').addEventListener('cancel', e => e.preventDefault());
+  for (const d of ['dFin', 'dEspera']) $(d).addEventListener('cancel', e => e.preventDefault());
 
   function pintarUI() {
     $('tNivel').textContent = 'Nivel ' + partida.actual;
@@ -173,12 +214,14 @@
   $('bTijeras').onclick = () => { bajar(); cortando = !cortando; if (cortando) avisar('Toca la cuerda que quieras cortar'); pintarUI(); };
   $('bNiveles').onclick = () => {
     bajar();
-    $('rejilla').replaceChildren(...NIVELES.map((_, i) => {
-      const b = document.createElement('button'), n = i + 1, m = partida.mejores[n];
-      b.textContent = n; b.disabled = n > partida.maximo; b.setAttribute('aria-label', `Nivel ${n}${b.disabled ? ', bloqueado' : ''}`);
+    const ns = []; for (let n = 1; n <= partida.maximo; n++) if (n <= BASE || n >= primero()) ns.push(n);
+    $('rejilla').replaceChildren(...ns.map(n => {
+      const b = document.createElement('button'), m = partida.mejores[n];
+      b.textContent = n; b.setAttribute('aria-label', 'Nivel ' + n); if (n === partida.actual) b.setAttribute('aria-current', 'true');
       if (m !== undefined) { b.className = 'hecho'; const s = document.createElement('small'); s.textContent = m + ' mov.'; b.append(s); }
       b.onclick = () => { $('dNiveles').close(); empezar(n); }; return b;
     })); $('dNiveles').showModal();
+    const actual = document.querySelector('#rejilla [aria-current]'); if (actual) { actual.focus(); actual.scrollIntoView({ block: 'center' }); }
   };
   const casillas = { aTiempo: 'tiempo', aSonido: 'sonido', aVibra: 'vibra' };
   const verAjustes = () => { for (const k in casillas) $(k).checked = partida.ajustes[casillas[k]]; };
@@ -281,7 +324,7 @@
 
   // Solo para pruebas en este PC.
   if (location.hostname === 'localhost') window.PRUEBA = {
-    get estado() { return { nivel: partida.actual, movs, quedan: mundo.cuerdas.length, pista, fin, tijeras, partida }; },
+    get estado() { return { nivel: partida.actual, movs, quedan: mundo.cuerdas.length, listos: Object.keys(creados).map(Number), creando, pista, fin, tijeras, partida }; },
     pos(id, e) { const c = mundo.cuerda(id), r = lienzo.getBoundingClientRect(); return [r.left + sx(c.x[e * N]), r.top + oy + c.y[e * N] * U]; },
     hueco(h) { const r = lienzo.getBoundingClientRect(); return [r.left + sx(mundo.huecos[h].x), r.top + oy + mundo.huecos[h].y * U]; },
     correr(seg) { for (let t = 0; t < seg; t += 0.03) avanzar(0.03); dibujar(performance.now()); }
