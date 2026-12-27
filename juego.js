@@ -144,16 +144,18 @@
 
   /* ---------- Controles ---------- */
   const lienzo = $('lienzo'), g = lienzo.getContext('2d');
+  let sinPintar = true; // el lienzo se ha borrado: hay que dibujarlo aunque todo esté en reposo
   let U = 60, ox = 0, oy = 0, W = 0, H = 0;
   function medir() {
     const r = lienzo.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
-    W = r.width; H = r.height; lienzo.width = Math.round(W * d); lienzo.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0);
+    W = r.width; H = r.height; lienzo.width = Math.round(W * d); lienzo.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); sinPintar = true;
     if (!nivel) return;
     U = Math.min((W - 16) / (nivel.cols + 0.1), (H - 16) / (nivel.filas + 0.25), 110);
     ox = (W - (nivel.cols - 1) * U) / 2; oy = (H - (nivel.filas - 1) * U) / 2 + U * 0.06;
     despertar();
   }
   addEventListener('resize', medir);
+  document.addEventListener('visibilitychange', () => { sinPintar = true; despertar(); });
   const sx = x => ox + x * U, sy = (y, z) => oy + (y - z * 0.22) * U;
   const punto = ev => { const r = lienzo.getBoundingClientRect(); return { x: (ev.clientX - r.left - ox) / U, y: (ev.clientY - r.top - oy) / U, px: ev.clientX, py: ev.clientY }; };
   function extremo(p) {
@@ -316,8 +318,8 @@
         dialogo('Se acabó el tiempo', 'Puedes repetir el nivel o seguir sin límite.', 'Repetir', () => empezar(partida.actual), 'Sin límite', () => { partida.ajustes.tiempo = false; guardar(); fin = false; pintarUI(); despertar(); });
       }
     }
-    if (ahora > activo || W < 50 || H < 50) return; // en reposo no gasta batería
-    avanzar(dt); dibujar(ahora);
+    if (W < 50 || H < 50 || (ahora > activo && !sinPintar)) return; // en reposo no gasta batería
+    avanzar(dt); dibujar(ahora); sinPintar = false;
   }
   empezar(partida.actual);
   requestAnimationFrame(cuadro);
