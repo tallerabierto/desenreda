@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Desenreda",
+  "short_name": "Desenreda",
+  "description": "Suelta todas las cuerdas. Sin anuncios.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#17324d",
+  "theme_color": "#17324d",
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

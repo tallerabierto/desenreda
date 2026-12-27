@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17324d">
+<meta name="description" content="Desenreda: suelta todas las cuerdas. Sin anuncios.">
+<title>Desenreda</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-192.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <button id="bNiveles" class="titulo" aria-label="Elegir nivel"><span id="tNivel">Nivel 1</span> <span aria-hidden="true">▾</span></button>
+  <p id="marcador" aria-live="off"></p>
+  <button id="bAjustes" class="redondo" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+  </button>
+</header>
+<main><canvas id="lienzo" aria-label="Tablero: arrastra los extremos de las cuerdas a los huecos libres"></canvas><p id="aviso" role="status"></p></main>
+<nav aria-label="Ayudas">
+  <button id="bDeshacer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5 4 9l4 4M4 9h10a5 5 0 0 1 0 10H9"/></svg>Deshacer</button>
+  <button id="bPista"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 1 1 7 0v1h-7z"/></svg>Pista</button>
+  <button id="bTijeras" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6.500" r="2.500"/><circle cx="6" cy="17.500" r="2.500"/><path d="M8 8l12 9M8 16l12-9"/></svg><span id="tTijeras">Tijeras</span></button>
+  <button id="bReiniciar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2-5M19 3v5h-5"/></svg>Reiniciar</button>
+</nav>
+
+<dialog id="dNiveles"><h2>Niveles</h2><div id="rejilla"></div><form method="dialog"><button class="sec">Cerrar</button></form></dialog>
+
+<dialog id="dAjustes"><h2>Ajustes</h2>
+  <label class="fila">Tiempo límite <input type="checkbox" id="aTiempo"></label>
+  <label class="fila">Sonido <input type="checkbox" id="aSonido"></label>
+  <label class="fila">Vibración <input type="checkbox" id="aVibra"></label>
+  <h3>Tu partida</h3>
+  <p class="nota">Se guarda solo en este dispositivo. Exporta una copia si vas a cambiar de móvil.</p>
+  <div class="par"><button id="bExportar" class="sec">Exportar</button><button id="bImportar" class="sec">Importar</button></div>
+  <input type="file" id="fichero" accept=".json,application/json" hidden>
+  <p id="aMensaje" class="nota" role="status"></p>
+  <form method="dialog"><button class="pri">Listo</button></form>
+</dialog>
+
+<dialog id="dFin"><h2 id="finTitulo"></h2><p id="finTexto"></p><div class="par"><button id="finB" class="sec"></button><button id="finA" class="pri"></button></div></dialog>
+
+<script src="motor.js"></script><script src="niveles.js"></script><script src="juego.js"></script>
+</body>
+</html>
